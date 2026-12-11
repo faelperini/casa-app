@@ -252,6 +252,7 @@ export function GroupClient({ group: initial, currentUserId, currentUserRole, in
                 groupId={group.id}
                 debts={group.debts}
                 members={group.members}
+                pixKeys={group.pixKeys}
                 currentUserId={currentUserId}
                 onDebtsChange={(debts) => setGroup((g) => ({ ...g, debts }))}
                 onExpand={handleExpandDebts}
@@ -296,6 +297,7 @@ export function GroupClient({ group: initial, currentUserId, currentUserRole, in
           groupId={group.id}
           debts={group.debts}
           members={group.members}
+          pixKeys={group.pixKeys}
           currentUserId={currentUserId}
           onDebtsChange={(debts) => setGroup((g) => ({ ...g, debts }))}
           expanded

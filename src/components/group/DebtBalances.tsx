@@ -2,22 +2,30 @@
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { MiniAvatar } from "@/components/group/MiniAvatar";
+import { PixKeyRow, type PixKey } from "@/components/group/PixKeyRow";
 import type { Balance } from "@/lib/debts";
 
 export type BalanceRow = Balance & { name: string; image: string | null };
 
 type Props = {
   balances: BalanceRow[];
+  /** Chaves Pix da casa: na confirmação, quem vai pagar vê as chaves de quem vai receber. */
+  pixKeys: PixKey[];
   onSettle: (debtIds: string[]) => Promise<void>;
   expanded?: boolean;
 };
 
 const money = (cents: number) => `R$${(Math.abs(cents) / 100).toFixed(2)}`;
 
-export function DebtBalances({ balances, onSettle, expanded }: Props) {
+export function DebtBalances({ balances, pixKeys, onSettle, expanded }: Props) {
   const [confirming, setConfirming] = useState<BalanceRow | null>(null);
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState("");
+
+  // Só quando EU devo: aí quem recebe é a outra pessoa, e é a chave dela que preciso copiar
+  const payeeKeys = confirming && confirming.cents < 0
+    ? pixKeys.filter((k) => k.userId === confirming.userId)
+    : [];
 
   const receivable = balances.reduce((sum, b) => sum + Math.max(b.cents, 0), 0);
   const payable    = balances.reduce((sum, b) => sum + Math.max(-b.cents, 0), 0);
@@ -119,8 +127,27 @@ export function DebtBalances({ balances, onSettle, expanded }: Props) {
               </p>
             </div>
 
+            {confirming.cents < 0 && (
+              <div>
+                <p className="label mb-1.5">
+                  {payeeKeys.length === 1 ? `Chave Pix de ${confirming.name}` : `Chaves Pix de ${confirming.name}`}
+                </p>
+                {payeeKeys.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {payeeKeys.map((k) => <PixKeyRow key={k.id} pixKey={k} />)}
+                  </div>
+                ) : (
+                  <p className="font-body text-xs text-stone-warm bg-cream-100 rounded-xl px-3 py-2.5">
+                    {confirming.name} ainda não cadastrou uma chave Pix nesta casa.
+                  </p>
+                )}
+              </div>
+            )}
+
             <p className="font-body text-xs text-stone-warm">
-              Use quando o acerto já foi feito por fora (Pix, dinheiro…). Não dá para desfazer.
+              {confirming.cents < 0
+                ? "Faça o pagamento e depois confirme a quitação. Não dá para desfazer."
+                : "Use quando o acerto já foi feito por fora (Pix, dinheiro…). Não dá para desfazer."}
             </p>
 
             {error && <p className="text-xs text-terra-500 font-body">{error}</p>}

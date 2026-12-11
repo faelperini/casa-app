@@ -239,7 +239,9 @@ a pessoa me deve (+); `toUserId = eu` → eu devo (−). Débitos de que o usuá
 ignorados. Saldo 0 com débitos nos dois sentidos aparece como "quites" e ainda pode ser quitado. Quem não é mais
 membro aparece como "Alguém" (e pode ser quitado — é a saída para débitos órfãos).
 **Quitar tudo com uma pessoa** = `PATCH …/debts { debtIds }` com **todos** os débitos entre os dois, nos dois sentidos
-(acerto de contas: o saldo líquido é dado como pago por fora). O cliente envia os ids que o usuário viu na
+(acerto de contas: o saldo líquido é dado como pago por fora). Quando o usuário é quem paga (saldo < 0), a
+confirmação mostra **todas as chaves Pix** de quem recebe, cada uma com "Copiar" (ou avisa que a pessoa não cadastrou
+nenhuma); quando é a outra pessoa que deve, não mostra chave. O cliente envia os ids que o usuário viu na
 confirmação; o servidor só quita os que são PENDING, da casa da URL e em que o usuário é parte. Não há desfazer.
 
 ### Matriz de permissões (estado atual)
@@ -415,6 +417,14 @@ C baixa.
 ## 8. Registro de atualizações
 
 Mais recente primeiro. Formato: `AAAA-MM-DD — [commit] resumo`.
+
+- **2026-12-11** — *(feat)* **Chaves Pix na confirmação de "Quitar".** Se eu devo à pessoa, o popup mostra todas as
+  chaves Pix dela com o botão "Copiar" e o texto vira "Faça o pagamento e depois confirme a quitação"; se ela não
+  cadastrou nenhuma, aparece um aviso; se é ela que me deve, nada muda. A linha da chave com o copiar foi extraída
+  para `PixKeyRow.tsx` (usada pelo `PixCard` e pelo `DebtBalances`); `DebtsCard`/`DebtsPageClient` recebem
+  `pixKeys` e `grupos/[id]/debitos` passou a buscá-las. Sem mudança de schema. Verificado: `tsc`, `lint` e navegador
+  (Edge via Playwright, página temporária, 1280px e 390px): devo com 2 chaves → 2 botões e a cópia entrega a chave;
+  devo sem chave → aviso; me devem → sem chaves; `PixCard` segue copiando e só com lixeira nas próprias chaves.
 
 - **2026-12-11** — *(feat)* **Ordem dos cards passa a ser da casa, definida pelo admin.** Schema:
   `Group.cardOrder String[] @default([])`; `GroupMember.cardOrder` fica obsoleto (só a do ADMIN é lida, como ponte,

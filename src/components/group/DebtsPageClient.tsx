@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { DebtsCard } from "@/components/group/DebtsCard";
 import { UserMenu } from "@/components/ui/UserMenu";
+import { type PixKey } from "@/components/group/PixKeyRow";
 
 type Member = {
   id: string; role: string;
@@ -12,10 +13,11 @@ type Member = {
 type Debt = { id: string; description: string; amount: number; fromUserId: string; toUserId: string; status: string };
 type Props = {
   group: { id: string; name: string; debts: Debt[]; members: Member[] };
+  pixKeys: PixKey[];
   currentUserId: string;
 };
 
-export function DebtsPageClient({ group: initial, currentUserId }: Props) {
+export function DebtsPageClient({ group: initial, pixKeys, currentUserId }: Props) {
   const router = useRouter();
   const [debts, setDebts] = useState(initial.debts);
 
@@ -51,6 +53,7 @@ export function DebtsPageClient({ group: initial, currentUserId }: Props) {
             groupId={initial.id}
             debts={debts}
             members={initial.members}
+            pixKeys={pixKeys}
             currentUserId={currentUserId}
             onDebtsChange={setDebts}
             expanded

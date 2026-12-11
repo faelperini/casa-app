@@ -64,7 +64,8 @@ src/app/
 src/components/
   dashboard/                    DashboardClient, ProfilePanel
   group/                        GroupClient, CardsGrid (ordem + modo reordenar), MembersBar,
-                                {Shopping,Debts,Recipes,Pix}Card e ...PageClient, DebtBalances, MiniAvatar
+                                {Shopping,Debts,Recipes,Pix}Card e ...PageClient, DebtBalances, MiniAvatar,
+                                PixKeyRow (chave + botão copiar; card de Pix e confirmação de quitar)
   ui/                           Modal (portal), ImageUpload, UserMenu, Footer
 ```
 

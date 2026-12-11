@@ -5,6 +5,7 @@ import { Wallet, Plus, Check, CheckSquare, Square, Maximize2 } from "lucide-reac
 import { Modal } from "@/components/ui/Modal";
 import { MiniAvatar } from "@/components/group/MiniAvatar";
 import { DebtBalances } from "@/components/group/DebtBalances";
+import { type PixKey } from "@/components/group/PixKeyRow";
 import { computeBalances, type Debt } from "@/lib/debts";
 
 type Member = {
@@ -16,13 +17,14 @@ type Props = {
   groupId: string;
   debts: Debt[];
   members: Member[];
+  pixKeys: PixKey[];
   currentUserId: string;
   onDebtsChange: (debts: Debt[]) => void;
   onExpand?: () => void;
   expanded?: boolean;
 };
 
-export function DebtsCard({ groupId, debts, members, currentUserId, onDebtsChange, onExpand, expanded }: Props) {
+export function DebtsCard({ groupId, debts, members, pixKeys, currentUserId, onDebtsChange, onExpand, expanded }: Props) {
   const isDesktop = useIsDesktop();
   const [tab, setTab]                 = useState<"balance" | "list">("balance");
   const [showAdd, setShowAdd]         = useState(false);
@@ -146,7 +148,7 @@ export function DebtsCard({ groupId, debts, members, currentUserId, onDebtsChang
 
       {/* Balance */}
       {tab === "balance" && (
-        <DebtBalances balances={balanceRows} onSettle={settleAll} expanded={expanded} />
+        <DebtBalances balances={balanceRows} pixKeys={pixKeys} onSettle={settleAll} expanded={expanded} />
       )}
 
       {/* Empty */}

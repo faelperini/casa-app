@@ -13,7 +13,7 @@ export default async function DebtsPage({ params }: { params: { id: string } }) 
   });
   if (!membership) notFound();
 
-  const group = await prisma.group.findUnique({
+  const [group, pixKeys] = await Promise.all([prisma.group.findUnique({
     where: { id: params.id },
     select: {
       id: true,
@@ -23,8 +23,12 @@ export default async function DebtsPage({ params }: { params: { id: string } }) 
         include: { user: { select: { id: true, name: true, image: true, email: true } } },
       },
     },
-  });
+  }), prisma.pixKey.findMany({
+    where: { groupId: params.id },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, type: true, key: true, label: true, userId: true },
+  })]);
   if (!group) notFound();
 
-  return <DebtsPageClient group={group} currentUserId={session.user.id} />;
+  return <DebtsPageClient group={group} pixKeys={pixKeys} currentUserId={session.user.id} />;
 }

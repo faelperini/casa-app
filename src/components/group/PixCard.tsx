@@ -1,15 +1,15 @@
 "use client";
 import { useState } from "react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
-import { KeyRound, Plus, Trash2, Copy, Check, Maximize2 } from "lucide-react";
+import { KeyRound, Plus, Maximize2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { MiniAvatar } from "@/components/group/MiniAvatar";
+import { PixKeyRow, type PixKey } from "@/components/group/PixKeyRow";
 import {
   PIX_KEY_TYPES, PIX_LABEL_MAX, PIX_MAX_KEYS_PER_MEMBER, PIX_TYPE_LABEL, PIX_TYPE_PLACEHOLDER,
   formatPixKey, type PixKeyType,
 } from "@/lib/pix";
 
-type PixKey = { id: string; type: PixKeyType; key: string; label: string | null; userId: string };
 type Member = {
   id: string; role: string;
   user: { id: string; name: string | null; image: string | null; email: string | null };
@@ -28,27 +28,6 @@ const INPUT_MODE: Record<PixKeyType, "numeric" | "tel" | "email" | "text"> = {
   CPF: "numeric", CNPJ: "numeric", PHONE: "tel", EMAIL: "email", RANDOM: "text",
 };
 
-/** Copia com a API moderna e cai no execCommand quando ela não existe (HTTP fora do localhost, navegador antigo). */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      return ok;
-    } catch { return false; }
-  }
-}
-
 export function PixCard({
   groupId, pixKeys, members, currentUserId, onPixKeysChange, onExpand, expanded,
 }: Props) {
@@ -59,8 +38,6 @@ export function PixCard({
   const [label, setLabel]       = useState("");
   const [adding, setAdding]     = useState(false);
   const [formError, setFormError] = useState("");
-  const [copiedId, setCopiedId]   = useState<string | null>(null);
-  const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
   const [toDelete, setToDelete]   = useState<PixKey | null>(null);
   const [deleting, setDeleting]   = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -101,16 +78,6 @@ export function PixCard({
     } catch (e: unknown) {
       setFormError(e instanceof Error ? e.message : "Erro ao salvar a chave");
     } finally { setAdding(false); }
-  }
-
-  async function handleCopy(k: PixKey) {
-    const ok = await copyText(k.key);
-    if (ok) {
-      setCopyFailedId(null); setCopiedId(k.id);
-      setTimeout(() => setCopiedId((id) => (id === k.id ? null : id)), 2000);
-    } else {
-      setCopiedId(null); setCopyFailedId(k.id);
-    }
   }
 
   async function deleteKey() {
@@ -217,39 +184,8 @@ export function PixCard({
               </div>
               <div className="space-y-1.5">
                 {keys.map((k) => (
-                  <div key={k.id} className="flex items-center gap-2 rounded-xl bg-cream-100 px-3 py-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="font-body text-[11px] font-semibold uppercase tracking-wider text-stone-warm truncate">
-                        {PIX_TYPE_LABEL[k.type]}{k.label && <span className="normal-case tracking-normal font-normal"> · {k.label}</span>}
-                      </div>
-                      {/* select-all: se a cópia falhar, um toque seleciona a chave inteira */}
-                      <div className="font-body text-sm text-forest-800 truncate select-all">
-                        {formatPixKey(k.type, k.key)}
-                      </div>
-                      {copyFailedId === k.id && (
-                        <div className="font-body text-[11px] text-terra-500">
-                          Não deu para copiar — selecione a chave acima.
-                        </div>
-                      )}
-                    </div>
-                    <button onClick={() => handleCopy(k)}
-                      aria-label={`Copiar chave Pix ${PIX_TYPE_LABEL[k.type]}`}
-                      className={`flex items-center gap-1 rounded-lg h-9 px-3 font-body text-xs font-semibold
-                                  transition-colors cursor-pointer flex-shrink-0
-                                  ${copiedId === k.id
-                                    ? "bg-forest-700/10 text-forest-700"
-                                    : "bg-forest-800 text-cream-50 hover:bg-forest-700"}`}>
-                      {copiedId === k.id ? <><Check size={13} /> Copiado</> : <><Copy size={13} /> Copiar</>}
-                    </button>
-                    {isMe && (
-                      <button onClick={() => { setDeleteError(""); setToDelete(k); }}
-                        aria-label="Remover chave"
-                        className="w-9 h-9 rounded-lg hover:bg-cream-200 flex items-center justify-center
-                                   transition-colors cursor-pointer flex-shrink-0">
-                        <Trash2 size={13} className="text-terra-400" />
-                      </button>
-                    )}
-                  </div>
+                  <PixKeyRow key={k.id} pixKey={k}
+                    onDelete={isMe ? () => { setDeleteError(""); setToDelete(k); } : undefined} />
                 ))}
               </div>
             </div>
