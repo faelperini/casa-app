@@ -52,18 +52,19 @@ src/lib/auth.ts                 authOptions do NextAuth (Google, JWT, session.us
 src/lib/prisma.ts               singleton do PrismaClient
 src/lib/debts.ts                tipo Debt + computeBalances (saldo líquido por pessoa, em centavos inteiros)
 src/lib/cards.ts                CARD_KEYS + resolveCardOrder (ordem dos cards; tolera chave nova/removida)
+src/lib/pix.ts                  tipos de chave Pix + normalizePixKey (valida/normaliza) + formatPixKey (exibir)
 src/types/next-auth.d.ts        adiciona user.id à Session
 src/hooks/useIsDesktop.ts       true só com ponteiro preciso (evita autoFocus que abre teclado no mobile)
 src/app/
   page.tsx                      redireciona para /dashboard ou /login
   login/                        botão "Continuar com o Google"
   dashboard/                    server component → DashboardClient (lista de casas, criar/entrar, perfil)
-  grupos/[id]/                  página da casa (GroupClient) + subpáginas mobile: compras/, debitos/, receitas/
+  grupos/[id]/                  página da casa (GroupClient) + subpáginas mobile: compras/, debitos/, receitas/, pix/
   api/                          rotas REST (tabela abaixo)
 src/components/
   dashboard/                    DashboardClient, ProfilePanel
   group/                        GroupClient, CardsGrid (ordem + modo reordenar), MembersBar,
-                                {Shopping,Debts,Recipes}Card e ...PageClient, DebtBalances, MiniAvatar
+                                {Shopping,Debts,Recipes,Pix}Card e ...PageClient, DebtBalances, MiniAvatar
   ui/                           Modal (portal), ImageUpload, UserMenu, Footer
 ```
 
@@ -72,7 +73,7 @@ src/components/
 estado local e chama a API com `fetch`. Não há tempo real: mudanças de outros moradores só aparecem ao recarregar.
 
 **Padrão responsivo:** em `< 1024px` o botão "expandir" de um card navega para a subpágina
-(`/grupos/[id]/compras|debitos|receitas`); em `≥ 1024px` abre um `Modal` com o mesmo card em modo expandido.
+(`/grupos/[id]/compras|debitos|receitas|pix`); em `≥ 1024px` abre um `Modal` com o mesmo card em modo expandido.
 
 ## API
 
@@ -87,6 +88,7 @@ Todas exigem sessão (`getServerSession(authOptions)` → 401). "membro" = exist
 | POST / PATCH / DELETE | `/api/groups/[id]/shopping` | membro | adiciona `{name, quantity}` / alterna `{itemId, checked}` / remove `{itemId}` ou limpa a lista com `{itemIds}` (só itens da casa; responde `{count}`) |
 | POST / PATCH | `/api/groups/[id]/debts` | membro | cria `{description, amount, toUserId}` / quita `{debtId}` ou em lote `{debtIds}` (só PENDING da casa em que o usuário é parte; responde `{count}`) |
 | POST / DELETE | `/api/groups/[id]/recipes` | membro | cria / remove `{recipeId}` (só o autor) |
+| POST / DELETE | `/api/groups/[id]/pix` | membro / dono | cadastra `{type, key, label?}` em nome do usuário (valida e normaliza com `src/lib/pix.ts`; máx. 5; 409 se repetida) / remove `{pixKeyId}` (só a própria, só desta casa) |
 | PATCH | `/api/groups/[id]/cards` | membro | salva `{order}` (ordem dos cards **deste** morador nesta casa; `updateMany` na própria associação autoriza e grava) |
 | GET / PATCH | `/api/user` | login | perfil / atualiza `{name, bio, birthDate}` |
 | POST | `/api/upload` | login | multipart `file` → Cloudinary (unsigned, imagem ≤ 5 MB) → `{url}` |
@@ -97,7 +99,7 @@ Rotas com sub-recurso usam o método HTTP + **body JSON** para identificar o ite
 ## Convenções
 
 - **Idiomas:** interface, mensagens de erro da API e comentários em **português (pt-BR)**; identificadores em inglês;
-  URLs de páginas em português (`/grupos`, `/compras`, `/debitos`, `/receitas`), URLs de API em inglês (`/api/groups`).
+  URLs de páginas em português (`/grupos`, `/compras`, `/debitos`, `/receitas`, `/pix`), URLs de API em inglês (`/api/groups`).
 - **Commits:** inglês, estilo conventional commits (`feat:`, `fix:`).
 - **Alias:** `@/*` → `src/*`. TypeScript `strict`. ESLint só com `next/core-web-vitals` — **não** adicionar regras de
   `@typescript-eslint` (quebrou o build da Vercel; ver commit `58f6797`).

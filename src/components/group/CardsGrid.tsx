@@ -11,7 +11,7 @@ import {
   SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowUpDown, BookOpen, GripVertical, ShoppingCart, Wallet } from "lucide-react";
+import { ArrowUpDown, BookOpen, GripVertical, KeyRound, ShoppingCart, Wallet } from "lucide-react";
 import { type CardKey } from "@/lib/cards";
 
 /** Mesmos ícone/cores do cabeçalho de cada card, para a linha compacta parecer o card. */
@@ -21,6 +21,7 @@ const CARD_META: Record<CardKey, {
   shopping: { title: "Lista de Compras", Icon: ShoppingCart, box: "bg-terra-400/15",  color: "text-terra-500"  },
   debts:    { title: "Débitos",          Icon: Wallet,       box: "bg-forest-700/10", color: "text-forest-700" },
   recipes:  { title: "Receitas",         Icon: BookOpen,     box: "bg-terra-400/10",  color: "text-terra-500"  },
+  pix:      { title: "Chaves Pix",       Icon: KeyRound,     box: "bg-forest-700/10", color: "text-forest-700" },
 };
 
 type Props = {

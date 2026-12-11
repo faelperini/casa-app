@@ -95,6 +95,8 @@ model GroupMember {
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
+  pixKeys PixKey[]
+
   @@unique([userId, groupId])
 }
 
@@ -136,6 +138,34 @@ model Debt {
 enum DebtStatus {
   PENDING
   SETTLED
+}
+
+// ─── Pix Keys ────────────────────────────────────────────────────────────────
+
+// Chave Pix de um morador, visível para a casa. Pendurada na associação (GroupMember), não no User:
+// quem sai ou é removido da casa leva as chaves junto, e excluir a casa apaga tudo em cascata.
+model PixKey {
+  id        String     @id @default(cuid())
+  type      PixKeyType
+  key       String     // normalizada: ver src/lib/pix.ts
+  label     String?    // apelido opcional, ex. "Nubank"
+  createdAt DateTime   @default(now())
+
+  userId  String
+  groupId String
+
+  member GroupMember @relation(fields: [userId, groupId], references: [userId, groupId], onDelete: Cascade)
+
+  @@unique([userId, groupId, key])
+  @@index([groupId])
+}
+
+enum PixKeyType {
+  CPF
+  CNPJ
+  PHONE
+  EMAIL
+  RANDOM
 }
 
 // ─── Recipe Book ─────────────────────────────────────────────────────────────

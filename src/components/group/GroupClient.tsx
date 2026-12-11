@@ -10,12 +10,14 @@ import {
 import { ShoppingCard } from "@/components/group/ShoppingCard";
 import { DebtsCard } from "@/components/group/DebtsCard";
 import { RecipesCard } from "@/components/group/RecipesCard";
+import { PixCard } from "@/components/group/PixCard";
 import { MembersBar } from "@/components/group/MembersBar";
 import { CardsGrid } from "@/components/group/CardsGrid";
 import { Modal } from "@/components/ui/Modal";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { UserMenu } from "@/components/ui/UserMenu";
 import { type CardKey } from "@/lib/cards";
+import { type PixKeyType } from "@/lib/pix";
 
 type Member = {
   id: string; role: string;
@@ -24,10 +26,11 @@ type Member = {
 type ShoppingItem = { id: string; name: string; quantity: string | null; checked: boolean };
 type Debt = { id: string; description: string; amount: number; fromUserId: string; toUserId: string; status: string };
 type Recipe = { id: string; title: string; description: string | null; ingredients: string; steps: string; image: string | null; authorId: string };
+type PixKey = { id: string; type: PixKeyType; key: string; label: string | null; userId: string };
 
 type Group = {
   id: string; name: string; description: string | null; image: string | null; inviteCode: string;
-  members: Member[]; shoppingItems: ShoppingItem[]; debts: Debt[]; recipes: Recipe[];
+  members: Member[]; shoppingItems: ShoppingItem[]; debts: Debt[]; recipes: Recipe[]; pixKeys: PixKey[];
 };
 
 type Props = {
@@ -41,6 +44,7 @@ export function GroupClient({ group: initial, currentUserId, currentUserRole, in
   const [showShopping, setShowShopping] = useState(false);
   const [showDebts, setShowDebts]       = useState(false);
   const [showRecipes, setShowRecipes]   = useState(false);
+  const [showPix, setShowPix]           = useState(false);
   const [editName, setEditName]         = useState(initial.name);
   const [editDesc, setEditDesc]         = useState(initial.description ?? "");
   const [editImage, setEditImage]       = useState(initial.image ?? null);
@@ -62,6 +66,10 @@ export function GroupClient({ group: initial, currentUserId, currentUserRole, in
   function handleExpandRecipes() {
     if (window.innerWidth < 1024) router.push(`/grupos/${group.id}/receitas`);
     else setShowRecipes(true);
+  }
+  function handleExpandPix() {
+    if (window.innerWidth < 1024) router.push(`/grupos/${group.id}/pix`);
+    else setShowPix(true);
   }
 
   async function saveCardOrder(order: CardKey[]) {
@@ -257,6 +265,16 @@ export function GroupClient({ group: initial, currentUserId, currentUserRole, in
                 onExpand={handleExpandRecipes}
               />
             ),
+            pix: (
+              <PixCard
+                groupId={group.id}
+                pixKeys={group.pixKeys}
+                members={group.members}
+                currentUserId={currentUserId}
+                onPixKeysChange={(pixKeys) => setGroup((g) => ({ ...g, pixKeys }))}
+                onExpand={handleExpandPix}
+              />
+            ),
           }}
         />
       </div>
@@ -291,6 +309,18 @@ export function GroupClient({ group: initial, currentUserId, currentUserRole, in
           currentUserId={currentUserId}
           onRecipesChange={(recipes) => setGroup((g) => ({ ...g, recipes }))}
           expandedView
+        />
+      </Modal>
+
+      <Modal open={showPix} onClose={() => setShowPix(false)} title="Chaves Pix"
+        panelClassName="!max-w-lg">
+        <PixCard
+          groupId={group.id}
+          pixKeys={group.pixKeys}
+          members={group.members}
+          currentUserId={currentUserId}
+          onPixKeysChange={(pixKeys) => setGroup((g) => ({ ...g, pixKeys }))}
+          expanded
         />
       </Modal>
 

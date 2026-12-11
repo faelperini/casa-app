@@ -7,8 +7,8 @@ comandos e convenções: [CLAUDE.md](../CLAUDE.md).
 Tomou uma decisão → seção 6. Achou/corrigiu um problema → seção 7. **Sempre** acrescente uma linha datada no topo
 da seção 8 (mais recente primeiro).
 
-Estado documentado: `main` em 2026-09-22, já incluindo o balanço de débitos e a reordenação de cards · última
-revisão deste documento: 2026-09-22.
+Estado documentado: `main` em 2026-12-11, já incluindo o balanço de débitos, a reordenação de cards e as chaves Pix ·
+última revisão deste documento: 2026-12-11.
 
 ---
 
@@ -27,6 +27,7 @@ erDiagram
     Group ||--o{ ShoppingItem : "tem (cascade)"
     Group ||--o{ Debt : "tem (cascade)"
     Group ||--o{ Recipe : "tem (cascade)"
+    GroupMember ||--o{ PixKey : "tem (cascade, FK composta userId+groupId)"
     User ||..o{ Debt : "fromUserId = credor (sem FK)"
     User ||..o{ Debt : "toUserId = devedor (sem FK)"
     User ||..o{ Recipe : "authorId (sem FK)"
@@ -96,6 +97,15 @@ erDiagram
         enum status "PENDING ou SETTLED"
         datetime createdAt
         datetime updatedAt
+    }
+    PixKey {
+        string id PK
+        string userId FK "parte da FK composta"
+        string groupId FK "parte da FK composta"
+        enum type "CPF CNPJ PHONE EMAIL RANDOM"
+        string key "normalizada"
+        string label "nullable, apelido"
+        datetime createdAt
     }
     Recipe {
         string id PK
@@ -173,6 +183,17 @@ Tipos Prisma. `?` = opcional (nullable). `cuid()` gera os ids.
 react-markdown + remark-gfm, sem HTML bruto), `image String?` (coluna e API existem, **a UI não envia**),
 `authorId String` (sem FK), `groupId → Group` (cascade), `createdAt`, `updatedAt`.
 
+### PixKey (chave Pix de um morador)
+| Campo | Tipo | Notas |
+|---|---|---|
+| id | String @id | |
+| type | PixKeyType | `CPF` \| `CNPJ` \| `PHONE` \| `EMAIL` \| `RANDOM` |
+| key | String | **formato canônico** (é o que o botão "Copiar" entrega): CPF/CNPJ só dígitos (com dígito verificador conferido), celular `+55DDNNNNNNNNN`, e-mail minúsculo (≤ 77), aleatória = UUID minúsculo. Regras em `src/lib/pix.ts` (`normalizePixKey`); exibição com `formatPixKey` |
+| label | String? | apelido opcional, ≤ 40 caracteres (ex. "Nubank") |
+| userId, groupId | String | **FK composta → `GroupMember(userId, groupId)`**, cascade |
+| createdAt | DateTime | ordena a lista |
+| — | `@@unique([userId, groupId, key])`, `@@index([groupId])` | mesma chave não se repete para o mesmo morador na mesma casa; máx. 5 chaves por morador/casa (checado na API) |
+
 ### Account / Session / VerificationToken
 Padrão do NextAuth. `Account`: `@@unique([provider, providerAccountId])`, cascade em `User`. `Session`: cascade em
 `User`. `VerificationToken`: `@@unique([identifier, token])`.
@@ -182,7 +203,8 @@ Padrão do NextAuth. `Account`: `@@unique([provider, providerAccountId])`, casca
 ## 3. Integridade e regras de negócio
 
 **Cascatas (banco):** apagar `User` → apaga `Account`, `Session`, `GroupMember`. Apagar `Group` → apaga
-`GroupMember`, `ShoppingItem`, `Debt`, `Recipe`. Nenhum fluxo do app apaga `User`.
+`GroupMember`, `ShoppingItem`, `Debt`, `Recipe`. Apagar `GroupMember` (sair/ser removido da casa) → apaga as `PixKey`
+dele naquela casa — por isso chave Pix nunca fica órfã. Nenhum fluxo do app apaga `User`.
 
 **Sem cascata (lógico):** `Debt.fromUserId/toUserId` e `Recipe.authorId` não são FK. Quando um morador sai ou é
 removido, seus débitos pendentes e receitas **permanecem** apontando para um usuário que não é mais membro (a UI cai
@@ -235,6 +257,9 @@ confirmação; o servidor só quita os que são PENDING, da casa da URL e em que
 | Receita: criar | membro | membro |
 | Receita: remover | autor | autor |
 | Ordem dos cards | membro; grava só na própria associação | botão "Reordenar" visível a qualquer morador |
+| Chave Pix: ver / copiar | membro | membro (todas as chaves da casa) |
+| Chave Pix: cadastrar | membro; sempre em nome do usuário logado; máx. 5 | botão "+" no card |
+| Chave Pix: remover | dono da chave, só da casa da URL (`deleteMany` com `userId` + `groupId`) | lixeira só nas próprias, com confirmação |
 | Alterar privacidade/senha da casa | — não existe | — |
 
 ---
@@ -247,7 +272,8 @@ lista de compras (adicionar, marcar como comprado, remover, **limpar a lista int
 débitos com divisão igual entre participantes ·
 **balanço líquido por pessoa** (aba Balanço, padrão do card) com **"Quitar tudo" por pessoa** e confirmação em modal ·
 **reordenar os cards da casa** arrastando (modo de edição com linhas compactas, por morador e por casa) ·
-receitas em Markdown (ingredientes e preparo) · perfil (nome, bio, data de nascimento) · upload de imagem
+receitas em Markdown (ingredientes e preparo) ·
+**chaves Pix** (cada morador cadastra as suas; todos veem e copiam com um toque) · perfil (nome, bio, data de nascimento) · upload de imagem
 (casa) · layout responsivo com subpáginas no mobile · skeletons de carregamento (`dashboard/loading.tsx`,
 `grupos/[id]/loading.tsx`) · 404 customizada.
 
@@ -266,7 +292,8 @@ ele afirma "tempo real" e "foto em receitas/perfil", o que o código **não** en
 
 Tabela completa em [CLAUDE.md](../CLAUDE.md#api). Não há `GET` para shopping/debts/recipes: esses dados chegam
 pelo `include` do server component (`GroupPage`) ou por `GET /api/groups/[id]`, que carrega `members(+user)`,
-`shoppingItems`, `debts` (só `PENDING`) e `recipes`.
+`shoppingItems`, `debts` (só `PENDING`) e `recipes`. As chaves Pix vêm de um `pixKey.findMany({ groupId })` em
+paralelo nas páginas `grupos/[id]` e `grupos/[id]/pix` (não estão no `GET /api/groups/[id]`).
 
 ---
 
@@ -306,6 +333,14 @@ do autor; confirme com o dono do projeto e corrija aqui.)
   desktop arrasta ao mover 8px e o celular só depois de segurar 200ms, senão o gesto continua sendo rolagem da
   página. No modo de edição os cards viram linhas compactas numa lista vertical — cabem na tela sem rolar, o que
   elimina o conflito entre rolar e arrastar e escala quando houver mais cards.
+- **Chave Pix pendurada na associação (`GroupMember`), não no `User`.** FK composta `[userId, groupId]` →
+  `GroupMember` com cascade: sair ou ser removido da casa apaga as chaves (sem os órfãos de `Debt`/`Recipe`) e cada
+  morador escolhe o que mostra em cada casa. Custo: quem mora em duas casas cadastra a chave duas vezes. Várias chaves
+  por pessoa (tipo + apelido) porque é comum ter CPF, celular e aleatória em bancos diferentes.
+- **Chave validada e normalizada no servidor, copiada no formato canônico.** O valor vai para o banco de quem paga;
+  conferir dígito verificador de CPF/CNPJ evita copiar chave com erro de digitação. A cópia usa `navigator.clipboard`
+  com *fallback* de `execCommand` (HTTP/navegador antigo); se ambos falharem, a chave fica com `select-all` para
+  selecionar com um toque. "Chave Pix" = chave do DICT, não o "Pix Copia e Cola" (BR Code), que costuma ser por cobrança.
 - **Ingredientes e preparo em Markdown**, renderizados por `react-markdown` + `remark-gfm` sem HTML bruto (seguro
   contra XSS) e com componentes estilizados no tema.
 - **Upload via Cloudinary *unsigned* pela nossa rota `/api/upload`** (exige sessão, valida `image/*` e 5 MB) — sem
@@ -375,6 +410,17 @@ C baixa.
 ## 8. Registro de atualizações
 
 Mais recente primeiro. Formato: `AAAA-MM-DD — [commit] resumo`.
+
+- **2026-12-11** — *(feat)* **Card "Chaves Pix".** Cada morador cadastra até 5 chaves (CPF, CNPJ, celular, e-mail,
+  aleatória) com apelido opcional; todos os moradores veem e copiam com o botão "Copiar" (feedback "Copiado"). Lista
+  agrupada por morador, os outros primeiro e "Você" no fim; botão "Cadastrar minha chave" quando os outros já
+  cadastraram e eu não; remover só as próprias, com confirmação. Schema: model `PixKey` + enum `PixKeyType`, FK
+  composta para `GroupMember` (cascade), aplicado no Neon com `db push` em 2026-12-11. Novos: `src/lib/pix.ts`, `PixCard.tsx`, `PixPageClient.tsx`,
+  `grupos/[id]/pix/`, `POST/DELETE /api/groups/[id]/pix`; chave `pix` em `CARD_KEYS` (entra no fim para quem já tinha
+  ordem salva). Verificado: `tsc`, `lint`, `next build`, casos de `normalizePixKey` (CPF/CNPJ válidos e inválidos,
+  celular com/sem +55, e-mail, UUID) e navegador (Edge via Playwright, página temporária com API simulada, 1280px e
+  390px): cópia entrega `+5511912345678`, erro da API aparece no formulário, cadastro e remoção atualizam a lista.
+  **Não** testado contra o banco nem logado (a API real não foi exercitada).
 
 - **2026-09-23** — *(feat)* **Limpar a lista de compras.** Botão "Limpar" no rodapé do card (some quando a lista
   está vazia) que abre uma confirmação dizendo quantos itens somem e quantos ainda não foram comprados; apaga

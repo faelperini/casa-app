@@ -1,6 +1,6 @@
 /** Chaves dos cards da página da casa, na ordem padrão. Acrescentar um card novo aqui basta:
  *  ele aparece no fim para quem já salvou uma ordem (ver resolveCardOrder). */
-export const CARD_KEYS = ["shopping", "debts", "recipes"] as const;
+export const CARD_KEYS = ["shopping", "debts", "recipes", "pix"] as const;
 
 export type CardKey = (typeof CARD_KEYS)[number];
 

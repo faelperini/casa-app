@@ -14,7 +14,7 @@ export default async function GroupPage({ params }: { params: { id: string } }) 
   });
   if (!membership) notFound();
 
-  const group = await prisma.group.findUnique({
+  const [group, pixKeys] = await Promise.all([prisma.group.findUnique({
     where: { id: params.id },
     include: {
       members: {
@@ -24,12 +24,16 @@ export default async function GroupPage({ params }: { params: { id: string } }) 
       debts: { where: { status: "PENDING" }, orderBy: { createdAt: "desc" } },
       recipes: { orderBy: { createdAt: "desc" } },
     },
-  });
+  }), prisma.pixKey.findMany({
+    where: { groupId: params.id },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, type: true, key: true, label: true, userId: true },
+  })]);
   if (!group) notFound();
 
   return (
     <GroupClient
-      group={group}
+      group={{ ...group, pixKeys }}
       currentUserId={session.user.id}
       currentUserRole={membership.role}
       initialCardOrder={resolveCardOrder(membership.cardOrder)}
