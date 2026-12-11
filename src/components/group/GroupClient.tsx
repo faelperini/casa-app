@@ -233,9 +233,10 @@ export function GroupClient({ group: initial, currentUserId, currentUserRole, in
           onLeave={!isAdmin ? leaveGroup : undefined}
         />
 
-        {/* Cards grid — ordem escolhida por este morador nesta casa */}
+        {/* Cards grid — ordem da casa, escolhida pelo admin e igual para todos */}
         <CardsGrid
           initialOrder={initialCardOrder}
+          canReorder={isAdmin}
           onSave={saveCardOrder}
           cards={{
             shopping: (

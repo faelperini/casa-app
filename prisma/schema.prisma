@@ -72,6 +72,8 @@ model Group {
   inviteCode  String   @unique // format: #NNNN
   isPrivate   Boolean  @default(false)
   password    String?  // scrypt hash, only set when isPrivate = true
+  // Ordem dos cards da casa, escolhida pelo ADMIN e igual para todos. [] = ordem padrão. Ver src/lib/cards.ts
+  cardOrder   String[] @default([])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -86,7 +88,8 @@ model GroupMember {
   role     GroupMemberRole @default(MEMBER)
   joinedAt DateTime        @default(now())
 
-  // Ordem dos cards da casa, escolhida por este morador. [] = ordem padrão. Ver src/lib/cards.ts
+  // OBSOLETO: ordem pessoal dos cards, de antes da ordem ser da casa (Group.cardOrder). Só é lida como
+  // ponte — a do ADMIN vale enquanto a casa não tiver ordem própria. Remover depois que todas as casas salvarem.
   cardOrder String[] @default([])
 
   userId  String

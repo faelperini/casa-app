@@ -51,7 +51,7 @@ src/middleware.ts               protege /dashboard/* e /grupos/* (next-auth/midd
 src/lib/auth.ts                 authOptions do NextAuth (Google, JWT, session.user.id = token.sub)
 src/lib/prisma.ts               singleton do PrismaClient
 src/lib/debts.ts                tipo Debt + computeBalances (saldo líquido por pessoa, em centavos inteiros)
-src/lib/cards.ts                CARD_KEYS + resolveCardOrder (ordem dos cards; tolera chave nova/removida)
+src/lib/cards.ts                CARD_KEYS + resolveCardOrder (ordem dos cards da casa; tolera chave nova/removida)
 src/lib/pix.ts                  tipos de chave Pix + normalizePixKey (valida/normaliza) + formatPixKey (exibir)
 src/types/next-auth.d.ts        adiciona user.id à Session
 src/hooks/useIsDesktop.ts       true só com ponteiro preciso (evita autoFocus que abre teclado no mobile)
@@ -89,7 +89,7 @@ Todas exigem sessão (`getServerSession(authOptions)` → 401). "membro" = exist
 | POST / PATCH | `/api/groups/[id]/debts` | membro | cria `{description, amount, toUserId}` / quita `{debtId}` ou em lote `{debtIds}` (só PENDING da casa em que o usuário é parte; responde `{count}`) |
 | POST / DELETE | `/api/groups/[id]/recipes` | membro | cria / remove `{recipeId}` (só o autor) |
 | POST / DELETE | `/api/groups/[id]/pix` | membro / dono | cadastra `{type, key, label?}` em nome do usuário (valida e normaliza com `src/lib/pix.ts`; máx. 5; 409 se repetida) / remove `{pixKeyId}` (só a própria, só desta casa) |
-| PATCH | `/api/groups/[id]/cards` | membro | salva `{order}` (ordem dos cards **deste** morador nesta casa; `updateMany` na própria associação autoriza e grava) |
+| PATCH | `/api/groups/[id]/cards` | ADMIN | salva `{order}` (ordem dos cards **da casa**, igual para todos; `updateMany` no `Group` filtrando `members.some({userId, role: ADMIN})` autoriza e grava) |
 | GET / PATCH | `/api/user` | login | perfil / atualiza `{name, bio, birthDate}` |
 | POST | `/api/upload` | login | multipart `file` → Cloudinary (unsigned, imagem ≤ 5 MB) → `{url}` |
 | GET / POST | `/api/auth/[...nextauth]` | — | NextAuth |
@@ -107,8 +107,8 @@ Rotas com sub-recurso usam o método HTTP + **body JSON** para identificar o ite
   `userId_groupId`, validar body, responder `NextResponse.json(..., { status })`. O helper `assertMember` está
   duplicado em shopping/debts/recipes.
 - **Card novo na página da casa:** acrescentar a chave em `CARD_KEYS` (`src/lib/cards.ts`), o nó em `cards={{…}}` no
-  `GroupClient` e o título/ícone em `CARD_META` (`CardsGrid.tsx`). `resolveCardOrder` põe o card no fim para quem já
-  salvou uma ordem — nada de migração de dados.
+  `GroupClient` e o título/ícone em `CARD_META` (`CardsGrid.tsx`). `resolveCardOrder` põe o card no fim nas casas que
+  já têm ordem salva — nada de migração de dados.
 - **Tipos:** declarados localmente em cada componente (não há arquivo de tipos compartilhado).
 - **Ícones:** `lucide-react`. **Imagens:** `next/image` só com hosts liberados em `next.config.js`
   (`*.googleusercontent.com`, `res.cloudinary.com`).

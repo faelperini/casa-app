@@ -27,10 +27,12 @@ const CARD_META: Record<CardKey, {
 type Props = {
   initialOrder: CardKey[];
   cards: Record<CardKey, React.ReactNode>;
+  /** Só o admin reordena: a ordem é da casa e vale para todos os moradores. */
+  canReorder: boolean;
   onSave: (order: CardKey[]) => Promise<void>;
 };
 
-export function CardsGrid({ initialOrder, cards, onSave }: Props) {
+export function CardsGrid({ initialOrder, cards, canReorder, onSave }: Props) {
   const [order, setOrder]     = useState<CardKey[]>(initialOrder);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft]     = useState<CardKey[]>(initialOrder);
@@ -102,12 +104,12 @@ export function CardsGrid({ initialOrder, cards, onSave }: Props) {
     } finally { setSaving(false); }
   }
 
-  if (editing) {
+  if (editing && canReorder) {
     return (
       <div className="card p-5 sm:p-6 max-w-md mx-auto animate-fade-up">
         <h2 className="font-display text-lg font-bold text-forest-800">Reordenar cards</h2>
         <p className="font-body text-xs text-stone-warm mt-0.5 mb-4">
-          Segure e arraste para mudar a ordem.
+          Segure e arraste para mudar a ordem. Ela vale para todos os moradores da casa.
         </p>
 
         <DndContext
@@ -154,13 +156,15 @@ export function CardsGrid({ initialOrder, cards, onSave }: Props) {
 
   return (
     <>
-      <div className="flex justify-end mb-3 animate-fade-up animate-fade-up-2">
-        <button onClick={startEdit}
-          className="flex items-center gap-1.5 font-body text-xs text-stone-warm
-                     hover:text-forest-800 transition-colors cursor-pointer py-1">
-          <ArrowUpDown size={13} /> Reordenar
-        </button>
-      </div>
+      {canReorder && (
+        <div className="flex justify-end mb-3 animate-fade-up animate-fade-up-2">
+          <button onClick={startEdit}
+            className="flex items-center gap-1.5 font-body text-xs text-stone-warm
+                       hover:text-forest-800 transition-colors cursor-pointer py-1">
+            <ArrowUpDown size={13} /> Reordenar
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {order.map((key, i) => (

@@ -31,12 +31,17 @@ export default async function GroupPage({ params }: { params: { id: string } }) 
   })]);
   if (!group) notFound();
 
+  // A ordem é da casa. Enquanto a casa não salvou uma, vale a ordem pessoal que o ADMIN já tinha
+  // escolhido (GroupMember.cardOrder, obsoleto) — assim ninguém perde a ordem que o admin montou.
+  const adminOrder = group.members.find((m) => m.role === "ADMIN")?.cardOrder;
+  const cardOrder = group.cardOrder.length > 0 ? group.cardOrder : adminOrder;
+
   return (
     <GroupClient
       group={{ ...group, pixKeys }}
       currentUserId={session.user.id}
       currentUserRole={membership.role}
-      initialCardOrder={resolveCardOrder(membership.cardOrder)}
+      initialCardOrder={resolveCardOrder(cardOrder)}
     />
   );
 }

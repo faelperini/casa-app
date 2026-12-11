@@ -68,6 +68,7 @@ erDiagram
         string inviteCode UK "codigo de convite"
         boolean isPrivate "default false"
         string password "nullable, hash scrypt"
+        string_array cardOrder "ordem dos cards da casa (admin)"
         datetime createdAt
         datetime updatedAt
     }
@@ -77,7 +78,7 @@ erDiagram
         string groupId FK
         enum role "ADMIN ou MEMBER"
         datetime joinedAt
-        string_array cardOrder "ordem dos cards deste morador"
+        string_array cardOrder "OBSOLETO, ponte para Group.cardOrder"
     }
     ShoppingItem {
         string id PK
@@ -150,6 +151,7 @@ Tipos Prisma. `?` = opcional (nullable). `cuid()` gera os ids.
 | inviteCode | String @unique | `#` + 4 dígitos (1000–9999), gerado aleatoriamente com até 10 tentativas |
 | isPrivate | Boolean = false | privada → exige senha para entrar |
 | password | String? | `salt:hash` (scrypt, salt 16 B hex, hash 64 B hex); só preenchida se `isPrivate`. Regra: ≥ 6 caracteres e ≥ 1 número |
+| cardOrder | String[] = [] | ordem dos cards da página da casa, **igual para todos os moradores**, definida pelo ADMIN (ex.: `["debts","shopping","recipes","pix"]`). `[]` = casa ainda sem ordem própria → vale a `GroupMember.cardOrder` do ADMIN (ponte) e, se vazia, a ordem padrão. Lido/normalizado sempre por `resolveCardOrder` (`src/lib/cards.ts`) |
 | createdAt / updatedAt | DateTime | |
 
 ### GroupMember
@@ -159,7 +161,7 @@ Tipos Prisma. `?` = opcional (nullable). `cuid()` gera os ids.
 | userId → User, groupId → Group | String | FKs com cascade |
 | role | GroupMemberRole = MEMBER | `ADMIN` \| `MEMBER` |
 | joinedAt | DateTime | ordena a lista de casas do usuário |
-| cardOrder | String[] = [] | ordem dos cards da página da casa **para este morador** (ex.: `["debts","shopping","recipes"]`). `[]` = ordem padrão. Lido/normalizado sempre por `resolveCardOrder` (`src/lib/cards.ts`) |
+| cardOrder | String[] = [] | **obsoleto** desde 2026-12-11 (a ordem passou a ser da casa, `Group.cardOrder`). Nada mais grava aqui; só a do ADMIN é lida, como ponte, enquanto a casa não salvou ordem própria. Remover a coluna quando não for mais necessária (exige `db push --accept-data-loss` **depois** do deploy que deixar de lê-la) |
 | — | `@@unique([userId, groupId])` | chave usada em todo o código: `userId_groupId` |
 
 ### ShoppingItem
@@ -256,7 +258,7 @@ confirmação; o servidor só quita os que são PENDING, da casa da URL e em que
 | Débito: quitar em lote (`{debtIds}`) | membro; só débitos PENDING da casa em que é parte | botão "Quitar" por pessoa, com confirmação |
 | Receita: criar | membro | membro |
 | Receita: remover | autor | autor |
-| Ordem dos cards | membro; grava só na própria associação | botão "Reordenar" visível a qualquer morador |
+| Ordem dos cards (da casa, vale para todos) | ADMIN (`updateMany` no `Group` com filtro `members.some{userId, role: ADMIN}`) | botão "Reordenar" só para o ADMIN |
 | Chave Pix: ver / copiar | membro | membro (todas as chaves da casa) |
 | Chave Pix: cadastrar | membro; sempre em nome do usuário logado; máx. 5 | botão "+" no card |
 | Chave Pix: remover | dono da chave, só da casa da URL (`deleteMany` com `userId` + `groupId`) | lixeira só nas próprias, com confirmação |
@@ -271,7 +273,7 @@ senha) · entrar por código (com fase de senha) · editar/excluir casa (admin) 
 lista de compras (adicionar, marcar como comprado, remover, **limpar a lista inteira** com confirmação) ·
 débitos com divisão igual entre participantes ·
 **balanço líquido por pessoa** (aba Balanço, padrão do card) com **"Quitar tudo" por pessoa** e confirmação em modal ·
-**reordenar os cards da casa** arrastando (modo de edição com linhas compactas, por morador e por casa) ·
+**reordenar os cards da casa** arrastando (modo de edição com linhas compactas; o admin define e vale para todos os moradores) ·
 receitas em Markdown (ingredientes e preparo) ·
 **chaves Pix** (cada morador cadastra as suas; todos veem e copiam com um toque) · perfil (nome, bio, data de nascimento) · upload de imagem
 (casa) · layout responsivo com subpáginas no mobile · skeletons de carregamento (`dashboard/loading.tsx`,
@@ -324,11 +326,14 @@ do autor; confirme com o dono do projeto e corrija aqui.)
   mostra o saldo líquido para deixar claro o que é dado como pago. O cliente envia os `debtIds` que o usuário viu
   (o que se vê é o que se quita): um débito novo criado por outro morador depois do carregamento não é quitado sem
   ser visto, e o ramo já valida grupo + parte. Sem botão "quitar com todos" (um toque afetaria várias pessoas).
-- **Ordem dos cards por morador e por casa, em `GroupMember.cardOrder` (`String[]`).** Na associação, não no `User`,
-  porque a prioridade muda conforme a casa; como a página já busca a associação, a ordem vem sem query extra e é
-  aplicada no servidor (sem piscada de ordem errada). `resolveCardOrder` é tolerante de propósito — descarta chave
-  desconhecida e acrescenta as que faltam no fim —, então adicionar ou remover um card não exige migrar dados.
-  A rota grava com `updateMany` na própria associação: autoriza e escreve numa query só.
+- **Ordem dos cards é da casa, definida pelo ADMIN, em `Group.cardOrder` (`String[]`)** — decisão do dono do projeto
+  em 2026-12-11, substituindo a ordem por morador (`GroupMember.cardOrder`, de 2026-09-22): todos os moradores veem a
+  mesma tela, na ordem que o admin escolheu; os outros não reordenam. A ordem vem junto com o `Group` (sem query
+  extra) e é aplicada no servidor (sem piscada de ordem errada). `resolveCardOrder` é tolerante de propósito — descarta
+  chave desconhecida e acrescenta as que faltam no fim —, então adicionar ou remover um card não exige migrar dados.
+  A rota grava com `updateMany` no `Group` filtrando `members.some({userId, role: ADMIN})`: autoriza e escreve numa
+  query só. A coluna antiga ficou como ponte (a ordem pessoal do admin vale até a casa salvar uma) em vez de ser
+  apagada, porque apagá-la antes do deploy derrubaria a página no código que estava no ar.
 - **@dnd-kit para o arrastar-e-soltar, com `MouseSensor` e `TouchSensor` separados** (e não `PointerSensor`): o
   desktop arrasta ao mover 8px e o celular só depois de segurar 200ms, senão o gesto continua sendo rolagem da
   página. No modo de edição os cards viram linhas compactas numa lista vertical — cabem na tela sem rolar, o que
@@ -410,6 +415,13 @@ C baixa.
 ## 8. Registro de atualizações
 
 Mais recente primeiro. Formato: `AAAA-MM-DD — [commit] resumo`.
+
+- **2026-12-11** — *(feat)* **Ordem dos cards passa a ser da casa, definida pelo admin.** Schema:
+  `Group.cardOrder String[] @default([])`; `GroupMember.cardOrder` fica obsoleto (só a do ADMIN é lida, como ponte,
+  enquanto a casa não salvou ordem própria — quem já tinha reordenado como admin não perde a ordem).
+  `PATCH /api/groups/[id]/cards` agora exige ADMIN (403 para os demais) e grava no `Group`; o botão "Reordenar" só
+  aparece para o admin e o modo de edição avisa que a ordem vale para todos. Mudanças de ordem chegam aos outros ao
+  recarregar (não há tempo real). Verificado: `tsc`, `lint`.
 
 - **2026-12-11** — *(feat)* **Card "Chaves Pix".** Cada morador cadastra até 5 chaves (CPF, CNPJ, celular, e-mail,
   aleatória) com apelido opcional; todos os moradores veem e copiam com o botão "Copiar" (feedback "Copiado"). Lista

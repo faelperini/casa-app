@@ -6,7 +6,7 @@ import { resolveCardOrder } from "@/lib/cards";
 
 type Params = { params: { id: string } };
 
-// PATCH /api/groups/[id]/cards — ordem dos cards do morador logado nesta casa
+// PATCH /api/groups/[id]/cards — ordem dos cards da casa (vale para todos os moradores); só o ADMIN
 export async function PATCH(req: Request, { params }: Params) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -16,12 +16,14 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Ordem inválida" }, { status: 400 });
   }
 
-  // Grava só na associação do próprio usuário nesta casa: autoriza e atualiza numa query só
-  const { count } = await prisma.groupMember.updateMany({
-    where: { userId: session.user.id, groupId: params.id },
+  // O where autoriza: só atualiza se o usuário logado for ADMIN desta casa (autoriza e grava numa query só)
+  const { count } = await prisma.group.updateMany({
+    where: { id: params.id, members: { some: { userId: session.user.id, role: "ADMIN" } } },
     data: { cardOrder: resolveCardOrder(order) },
   });
-  if (count === 0) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (count === 0) {
+    return NextResponse.json({ error: "Só o administrador da casa pode mudar a ordem" }, { status: 403 });
+  }
 
   return NextResponse.json({ ok: true });
 }

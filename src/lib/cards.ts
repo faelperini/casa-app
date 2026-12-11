@@ -1,5 +1,5 @@
 /** Chaves dos cards da página da casa, na ordem padrão. Acrescentar um card novo aqui basta:
- *  ele aparece no fim para quem já salvou uma ordem (ver resolveCardOrder). */
+ *  ele aparece no fim nas casas que já salvaram uma ordem (ver resolveCardOrder). */
 export const CARD_KEYS = ["shopping", "debts", "recipes", "pix"] as const;
 
 export type CardKey = (typeof CARD_KEYS)[number];
@@ -8,7 +8,7 @@ function isCardKey(value: string): value is CardKey {
   return (CARD_KEYS as readonly string[]).includes(value);
 }
 
-/** Ordem salva (GroupMember.cardOrder) → ordem válida e completa: descarta chave desconhecida
+/** Ordem salva (Group.cardOrder, ou a ponte GroupMember.cardOrder do admin) → ordem válida e completa: descarta chave desconhecida
  *  (card que deixou de existir) e repetida, e acrescenta no fim as que faltam. */
 export function resolveCardOrder(saved: string[] | null | undefined): CardKey[] {
   const order: CardKey[] = [];
